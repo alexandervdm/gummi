@@ -47,6 +47,7 @@ struct _GuMotion {
     GThread* compile_thread;
     GCond compile_cv;
     pid_t* typesetter_pid;
+    gint typesetter_killed; // 1 once motion_kill_typesetter() stops a run; g_atomic_int_*
 
     gboolean keep_running;
     gboolean pause;

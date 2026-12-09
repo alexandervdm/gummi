@@ -155,18 +155,28 @@ void latex_analyse_errors (GuLatex* lc) {
     g_regex_unref (match_str);
 }
 
-gboolean latex_update_pdffile (GuLatex* lc, GuEditor* ec) {
+/*Run the typesetter on ec if the document changed since the last run.
+
+*ran tells the caller whether the typesetter ran; the return value is whether
+it succeeded, or the last run's result when it did not run. The status bar's
+compile indicator is set to running here, once the run is certain, so it never
+shows a run for a document that was not compiled.*/
+gboolean latex_update_pdffile (GuLatex* lc, GuEditor* ec, gboolean* ran) {
     static glong cerrors = 0;
     gchar* basename = ec->basename;
     gchar* filename = ec->filename;
 
+    *ran = FALSE;
     if (!lc->modified_since_compile) return cerrors == 0;
 
     const gchar* typesetter = config_get_string ("Compile", "typesetter");
     if (!external_exists (typesetter)) {
         // Set to default first detected typesetter
         config_set_string ("Compile", "typesetter", "pdflatex");
+        typesetter = "pdflatex";
     }
+    gdk_threads_add_idle (on_document_compiling, g_strdup (typesetter));
+    *ran = TRUE;
 
     /* create compile command */
     gchar* curdir = g_path_get_dirname (ec->workfile);
