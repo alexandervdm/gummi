@@ -534,6 +534,20 @@ void previewgui_stop_errormode (GuPreviewGui *pc) {
     pc->errormode = FALSE;
 }
 
+/*data is the name of the typesetter about to run, a copy this takes over.*/
+gboolean on_document_compiling (gpointer data) {
+    g_free (gui->compiletypesetter);
+    gui->compiletypesetter = (gchar*) data;
+    statusbar_set_compile_state (COMPILE_RUNNING);
+    return FALSE;
+}
+
+/*data is the GuCompileState of the finished run, packed with GINT_TO_POINTER.*/
+gboolean on_compile_finished (gpointer data) {
+    statusbar_set_compile_state ((GuCompileState) GPOINTER_TO_INT (data));
+    return FALSE;
+}
+
 gboolean on_document_compiled (gpointer data) {
     GuPreviewGui* pc = gui->previewgui;
     GuEditor* editor = GU_EDITOR(data);

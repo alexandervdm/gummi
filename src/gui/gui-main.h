@@ -96,8 +96,19 @@ struct _GummiGui {
     GtkMenuItem* menu_runmakeindex;
 
     guint statusid;
+    GtkLabel* compilelabel; // compile indicator, packed into statusbar
+    gchar* compiletypesetter; // typesetter of the run the indicator shows, owned
     gchar* recent_list[5];
 };
+
+/*State shown by the compile indicator at the right end of the status bar.*/
+typedef enum _GuCompileState {
+    COMPILE_RUNNING = 0, // the typesetter has been started and has not returned
+    COMPILE_OK,          // the last run finished without errors
+    COMPILE_FAILED,      // the last run exited with an error status
+    COMPILE_NOT_STARTED, // the document has no \documentclass, so none ran
+    COMPILE_UNKNOWN      // no result for the active tab: switched, or run killed
+} GuCompileState;
 
 typedef enum _GuFilterType {
     TYPE_LATEX = 0,
@@ -162,6 +173,7 @@ void display_recent_files (GummiGui* gui);
 void gui_buildlog_set_text (const gchar *message);
 void statusbar_set_message (const gchar* message);
 gboolean statusbar_del_message (void* user);
+void statusbar_set_compile_state (GuCompileState state);
 
 void typesetter_setup (void);
 

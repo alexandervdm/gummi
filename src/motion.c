@@ -127,7 +127,7 @@ void motion_kill_typesetter (GuMotion* m) {
         }
 
 #endif
-
+        g_atomic_int_set (&m->typesetter_killed, 1);
 
         slog(L_DEBUG, "Typeseter[pid=%d]: Killed\n", *m->typesetter_pid);
         *m->typesetter_pid = 0;
@@ -155,6 +155,9 @@ gpointer motion_compile_thread (gpointer data) {
     GuEditor* editor = NULL;
     GuLatex* latex = NULL;
     gboolean precompile_ok = FALSE;
+    gboolean ran = FALSE;
+    gboolean compile_ok = FALSE;
+    GuCompileState state = COMPILE_OK;
     gchar *editortext;
 
     latex = gummi_get_latex ();
@@ -186,19 +189,30 @@ gpointer motion_compile_thread (gpointer data) {
         gdk_threads_leave ();
 
         if (!precompile_ok) {
+            gdk_threads_add_idle (on_compile_finished,
+                                  GINT_TO_POINTER (COMPILE_NOT_STARTED));
             gdk_threads_add_idle (on_document_error, "document_error");
             g_mutex_unlock (&mc->compile_mutex);
             continue;
         }
 
-        latex_update_pdffile (latex, editor);
+        g_atomic_int_set (&mc->typesetter_killed, 0);
+        compile_ok = latex_update_pdffile (latex, editor, &ran);
 
+        /*A run that a tab switch or close killed has no result to show.*/
+        if (ran && g_atomic_int_get (&mc->typesetter_killed))
+            state = COMPILE_UNKNOWN;
+        else
+            state = compile_ok ? COMPILE_OK : COMPILE_FAILED;
         *mc->typesetter_pid = 0;
         g_mutex_unlock (&mc->compile_mutex);
 
         if (!mc->keep_running)
             g_thread_exit (NULL);
 
+        if (ran)
+            gdk_threads_add_idle (on_compile_finished,
+                                  GINT_TO_POINTER (state));
         gdk_threads_add_idle (on_document_compiled, editor);
         continue;
     }
